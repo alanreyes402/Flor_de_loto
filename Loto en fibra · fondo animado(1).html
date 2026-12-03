@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loto en fibra · fondo animado</title>
+<style id="lotus-css">
+  /* VOICE: silencioso y nocturno; una ilustración botánica viva que puede quedarse abierta.
+     IDEA: escultura de puntos y filamentos que respira con una brisa ligera (referencia Lily Point-Lines).
+     PICTURE: lienzo WebGL a pantalla completa; la composición 4:5 siempre cabe entera.
+     COLOUR and TYPE: negro con verde profundo, rosas de loto, amarillo del receptáculo; letra del sistema, pequeña.
+     LAYOUT: sólo el lienzo; controles discretos abajo a la derecha que se despliegan en un panel. */
+  :root{color-scheme:dark}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  button,select,input{font:inherit}
+  .ui{position:fixed;right:14px;bottom:14px;display:flex;gap:8px;opacity:.45;transition:opacity .3s;font:500 13px/1 system-ui,-apple-system,sans-serif}
+  .ui:hover,.ui:focus-within,body.open .ui{opacity:1}
+  .ui button,.panel button{min-height:44px;min-width:44px;padding:0 16px;border:1px solid rgba(200,230,215,.22);border-radius:999px;
+    background:rgba(4,12,9,.62);color:#e9f1ec;cursor:pointer}
+  .ui button:focus-visible,.panel :focus-visible,.veil button:focus-visible{outline:2px solid #EFA3B5;outline-offset:2px}
+  .panel button:disabled{opacity:.5;cursor:not-allowed}
+  .panel{position:fixed;right:14px;bottom:70px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 90px);overflow:auto;
+    display:grid;gap:12px;padding:18px;border:1px solid rgba(200,230,215,.16);border-radius:14px;background:rgba(3,10,7,.86);
+    color:#e9f1ec;font:14px/1.45 system-ui,-apple-system,sans-serif;backdrop-filter:blur(8px)}
+  .panel[hidden]{display:none}
+  .panel h2{margin:0;font-size:15px;font-weight:600}
+  .panel hr{width:100%;border:0;border-top:1px solid rgba(200,230,215,.14);margin:2px 0}
+  .field{display:grid;gap:6px;color:#b9cbbf;font-size:13px}
+  .field .top{display:flex;justify-content:space-between;gap:8px}
+  .field output{color:#e9f1ec;font-variant-numeric:tabular-nums}
+  .field select{width:100%}
+  .field select,.field input[type=number]{min-height:44px;padding:0 10px;border:1px solid rgba(200,230,215,.22);border-radius:10px;
+    background:#06110c;color:#e9f1ec;font-size:16px}
+  .field input[type=number]{width:5.5em}
+  input[type=range]{width:100%;accent-color:#EFA3B5;min-height:32px}
+  .check{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
+  .check input{width:20px;height:20px;accent-color:#EFA3B5}
+  .seg{display:grid;grid-template-columns:1fr 1fr;border:0;padding:0;margin:0;gap:6px}
+  .seg legend{padding:0;margin-bottom:6px;color:#b9cbbf;font-size:13px}
+  .seg label{position:relative}
+  .seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+  .seg span{display:grid;place-items:center;min-height:40px;border:1px solid rgba(200,230,215,.22);border-radius:10px;color:#b9cbbf;font-size:13px}
+  .seg input:checked+span{border-color:#EFA3B5;color:#fff;background:rgba(239,163,181,.12)}
+  .seg input:focus-visible+span{outline:2px solid #EFA3B5;outline-offset:2px}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+  .row .field span{display:flex;gap:6px;align-items:center;white-space:nowrap}
+  .panel .wide{width:100%;border-radius:12px}
+  .panel .primary{background:#EFA3B5;border-color:#EFA3B5;color:#2a0d16;font-weight:600}
+  .note{margin:0;color:#93a89b;font-size:13px}
+  .hint{position:fixed;left:16px;bottom:20px;max-width:calc(100% - 260px);color:rgba(220,235,226,.6);
+    font:13px/1.4 system-ui,-apple-system,sans-serif;transition:opacity 1.4s;pointer-events:none}
+  .hint.off{opacity:0}
+  .veil{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);color:#e9f1ec;
+    font:14px/1.4 system-ui,-apple-system,sans-serif;text-align:center;padding:24px}
+  .veil>div{display:grid;gap:14px;justify-items:center}
+  .veil p{margin:0}
+  .bar{width:min(260px,70vw);height:2px;background:rgba(200,230,215,.2)}
+  .bar i{display:block;height:100%;width:0;background:#EFA3B5}
+  .veil button{min-height:44px;padding:0 18px;border:1px solid rgba(200,230,215,.3);border-radius:999px;background:transparent;color:#e9f1ec;cursor:pointer}
+  .veil[hidden],.sheet[hidden],[hidden]{display:none}
+  .sheet{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.92);
+    color:#cfe0d6;font:14px/1.4 system-ui,-apple-system,sans-serif;text-align:center}
+  .sheet>div{display:grid;gap:12px;justify-items:center;max-width:100%}
+  .sheet img,.sheet video{max-width:100%;max-height:calc(100vh - 160px);display:block}
+  .sheet p{margin:0;max-width:44ch}
+  .sheet button{min-height:44px;padding:0 18px;border:1px solid rgba(200,230,215,.3);border-radius:999px;background:transparent;color:#e9f1ec;cursor:pointer}
+  /* H oculta los controles; en el fondo animado autónomo empiezan ocultos y H los muestra */
+  body.bare:not(.wall) .ui,body.bare:not(.wall) .panel,body.bare:not(.wall) .hint,
+  body.wall:not(.bare) .ui,body.wall:not(.bare) .panel,body.wall .hint{display:none}
+  @media (max-width:600px){.hint{display:none}.panel{bottom:66px}}
+</style>
+</head>
+<body class="wall">
+<canvas id="gl" aria-label="Escultura generativa de flores de loto hecha de puntos y filamentos, en movimiento lento"></canvas>
+<p class="hint" id="hint">Tejiendo la escultura…</p>
+<div class="ui" id="ui">
+  <button id="pause" type="button" aria-pressed="false">Pausa</button>
+  <button id="panelBtn" type="button" aria-expanded="false" aria-controls="panel">Ajustes</button>
+</div>
+<section class="panel" id="panel" hidden="" aria-label="Ajustes y exportación">
+  <h2>Loto en fibra · fondo animado</h2>
+  <label class="field"><span class="top">Intensidad del movimiento <output id="ampOut">1.0×</output></span>
+    <input id="amp" type="range" min="0" max="2" step="0.1" value="1">
+  </label>
+  <label class="check"><input id="follow" type="checkbox" checked=""> Inclinar con el puntero</label>
+  <fieldset class="seg">
+    <legend>Fotogramas por segundo</legend>
+    <label><input type="radio" name="fps" value="60" checked=""><span>60 · fluido</span></label>
+    <label><input type="radio" name="fps" value="30"><span>30 · ahorro</span></label>
+  </fieldset>
+  <hr>
+  <button class="wide primary" id="png" type="button">Imagen PNG · 3200×4000</button>
+  <div class="row">
+    <label class="field">Resolución del vídeo
+      <select id="vres">
+        <option value="1080x1350">1080×1350 · 4:5</option>
+        <option value="1920x1080">1920×1080 · horizontal</option>
+        <option value="1080x1920">1080×1920 · vertical (móvil)</option>
+        <option value="2560x1440">2560×1440 · horizontal 2K</option>
+      </select>
+    </label>
+    <label class="field">Duración<span><input id="vdur" type="number" min="5" max="120" step="5" value="30"> s</span></label>
+  </div>
+  <button class="wide" id="webm" type="button">Grabar vídeo WebM</button>
+  <p class="note">Se renderiza fotograma a fotograma a 30 fps, con tiempos exactos. Con 30, 60 o 90 s el vídeo forma un bucle perfecto.</p>
+  <hr>
+  <button class="wide" id="html" type="button">Descargar fondo animado (HTML)</button>
+  <p class="note">Un solo archivo que funciona sin conexión y conserva el movimiento procedural. Ábrelo en el navegador o en una app de fondos web como Lively Wallpaper (Windows), Wallpaper Engine o Plash (macOS).</p>
+  <p class="note">Espacio: pausa · S: PNG · H: ocultar controles</p>
+</section>
+<div class="veil" id="veil" hidden="">
+  <div>
+    <p id="veilText">Renderizando…</p>
+    <div class="bar"><i id="veilBar"></i></div>
+    <button id="veilStop" type="button" hidden="">Detener</button>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden="">
+  <div>
+    <div id="sheetMedia"></div>
+    <p id="sheetText"></p>
+    <button id="sheetCopy" type="button" hidden="">Copiar código HTML</button>
+    <button id="sheetClose" type="button">Cerrar</button>
+  </div>
+</div>
+<script>window.LOTUS_CONFIG = {"wallpaper":true,"amp":1,"follow":true,"fps":30};</script><script>
+{
+'use strict';
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const cv = document.getElementById('gl');
+const hintEl = document.getElementById('hint');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+if (!gl) { hintEl.textContent = 'Este navegador no tiene WebGL; no se puede mostrar la escultura.'; }
+
+// Densidad: menos puntos en pantallas pequeñas o equipos con poca memoria
+const lowPower = matchMedia('(max-width: 640px)').matches || (navigator.deviceMemory || 8) <= 4;
+const Q = lowPower ? 0.5 : 1;
+
+// --- Utilidades ---------------------------------------------------------------
+// Dos generadores: A decide la geometría (formas idénticas entre versiones),
+// B sólo decide detalles de acabado (relleno extra, reflejos), sin alterar A.
+let _s = 1717, _s2 = 99173;
+const randA = () => { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; };
+const randB = () => { _s2 = (_s2 * 1664525 + 1013904223) >>> 0; return _s2 / 4294967296; };
+let rand = randA;
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const sc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const jit = k => [rnd(-k, k), rnd(-k, k), rnd(-k, k)];
+// Satura alrededor de la luminancia (mantiene el rosa en las sombras en vez de agrisarlo)
+// Luz baja → se funde con el tono de sombra; luz alta → va hacia el rosa marfil
+function tint(c, k, sh) {
+  const t = smooth(0.3, 1.0, k), col = mix3(sc(sh, 0.52 + 0.48 * k), c, t);
+  return k > 1 ? mix3(col, PET.hl, smooth(1, 1.35, k) * 0.85) : col;
+}
+const satur = (c, k) => { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return [l + (c[0] - l) * k, l + (c[1] - l) * k, l + (c[2] - l) * k]; };
+const wave = (x, y, z) => Math.sin(x * 1.7 + Math.sin(y * 2.3 + z * 1.1)) * Math.cos(y * 1.3 - Math.sin(z * 1.9 + x * 0.7));
+function grad(stops, t) {
+  for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) {
+    const [a, ca] = stops[i - 1], [b, cb] = stops[i];
+    return mix3(ca, cb, smooth(0, 1, (t - a) / (b - a)));
+  }
+  return stops[stops.length - 1][1];
+}
+const LIGHT = norm([-0.5, 0.62, 0.6]);
+
+// --- Buffers por vértice ----------------------------------------------------------
+// [pos3, color3, vec3 (normal en puntos / vector en fibras), semilla, punta,
+//  pivote3 + fase del órgano, flexión del tallo, peso de cabeza, aleteo, tipo de órgano]
+const STRIDE = 19;
+function Buf() { return { a: new Float32Array(STRIDE * 65536), n: 0 }; }
+const PTS = Buf(), HAIR = Buf(), CONN = Buf(), GLOW = Buf();
+const SAMP = [];
+const Z3 = [0, 0, 0];
+// Contexto de movimiento del órgano que se está construyendo (no consume azar)
+const M = [0, 0, 0, 0, 1, 1, 0, 0];
+const KIND = { still: 0, flower: 1, bud: 2, leaf: 3 };
+function ctx(piv, ph, kind) { M[0] = piv[0]; M[1] = piv[1]; M[2] = piv[2]; M[3] = ph; M[4] = 1; M[5] = 1; M[6] = 0; M[7] = kind; }
+function mot(bend, head, flut) { M[4] = bend; M[5] = head; M[6] = flut; }
+function put(B, p, c, v, seed, flag) {
+  if ((B.n + 1) * STRIDE > B.a.length) { const g = new Float32Array(B.a.length * 2); g.set(B.a); B.a = g; }
+  const a = B.a, o = B.n++ * STRIDE;
+  a[o] = p[0]; a[o + 1] = p[1]; a[o + 2] = p[2];
+  a[o + 3] = Math.min(1, c[0]); a[o + 4] = Math.min(1, c[1]); a[o + 5] = Math.min(1, c[2]);
+  a[o + 6] = v[0]; a[o + 7] = v[1]; a[o + 8] = v[2]; a[o + 9] = seed; a[o + 10] = flag;
+  for (let i = 0; i < 8; i++) a[o + 11 + i] = M[i];
+}
+const point = (p, c, n = Z3) => put(PTS, p, c, n, rand(), 0);
+function hair(p, c0, c1, v) { const s = rand(); put(HAIR, p, c0, v, s, 0); put(HAIR, p, c1, v, s, 1); }
+function shade(n, ao, base = 0.3, gain = 0.85) {
+  let k = (base + gain * Math.max(0, dot(n, LIGHT))) * ao * (0.84 + 0.3 * rand());
+  if (rand() < 0.035) k *= 1.2; // granos que destellan (suaves)
+  return k;
+}
+
+// Marco de un órgano: eje Y = "arriba" del órgano, giro sobre ese eje, escala
+function frame(c, up, spin = 0, s = 1) {
+  const Y = norm(up), h = Math.abs(Y[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1];
+  const X0 = norm(cross(Y, h)), Z0 = cross(X0, Y), cs = Math.cos(spin), sn = Math.sin(spin);
+  const X = add(sc(X0, cs), sc(Z0, -sn)), Z = add(sc(X0, sn), sc(Z0, cs));
+  const dir = d => [X[0] * d[0] + Y[0] * d[1] + Z[0] * d[2], X[1] * d[0] + Y[1] * d[1] + Z[1] * d[2], X[2] * d[0] + Y[2] * d[1] + Z[2] * d[2]];
+  return { s, dir, pt: p => add(c, sc(dir(p), s)) };
+}
+// Marco de un pétalo dentro de la flor: Y inclinado alpha hacia fuera, Z hacia el eje
+function pframe(phi, alpha, r, h) {
+  const ca = Math.cos(alpha), sa = Math.sin(alpha), rx = Math.cos(phi), rz = Math.sin(phi);
+  const Y = [sa * rx, ca, sa * rz], Z = [-ca * rx, sa, -ca * rz], X = cross(Y, Z), T = [r * rx, h, r * rz];
+  const dir = d => [X[0] * d[0] + Y[0] * d[1] + Z[0] * d[2], X[1] * d[0] + Y[1] * d[1] + Z[1] * d[2], X[2] * d[0] + Y[2] * d[1] + Z[2] * d[2]];
+  return { dir, pt: p => add(T, dir(p)) };
+}
+
+// --- Pétalo: espina curva + perfil obovado + concavidad de bote --------------
+function petalShape(o) {
+  const N = 96, L = o.L, SY = new Float32Array(N + 1), SZ = new Float32Array(N + 1), TH = new Float32Array(N + 1);
+  const th = t => o.b0 * t + o.b1 * t * t * t;
+  let y = 0, z = 0;
+  for (let i = 0; i <= N; i++) {
+    SY[i] = y; SZ[i] = z; TH[i] = th(i / N);
+    const a = th((i + 0.5) / N); y += Math.cos(a) * L / N; z += Math.sin(a) * L / N;
+  }
+  const ex = Math.log(0.5) / Math.log(o.peak ?? 0.6), sharp = o.sharp ?? 0.85, bw = o.baseW ?? 0.14;
+  const cup = o.cup ?? 0.7, tw = o.tw ?? 0, dr = o.drift ?? 0, ruf = o.ruf ?? 0.03, fr = o.fr ?? 10, ph = o.ph ?? 0, mr = o.mr ?? 0.012;
+  const width = v => o.W * (Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(v, ex))), sharp) + bw * (1 - v) * (1 - v));
+  const cupP = v => smooth(0, 0.3, v) * (1 - 0.4 * smooth(0.75, 1, v)) + 0.15;
+  function pos(s, v) {
+    v = clamp(v);
+    const f = Math.min(v, 0.99999) * N, i = f | 0, k = f - i;
+    const Yv = SY[i] + (SY[i + 1] - SY[i]) * k, Zv = SZ[i] + (SZ[i + 1] - SZ[i]) * k, T = TH[i] + (TH[i + 1] - TH[i]) * k;
+    const ct = Math.cos(T), st = Math.sin(T), w = width(v), s2 = s * s, as = Math.abs(s);
+    const off = cup * w * s2 * cupP(v) - mr * L * Math.exp(-s2 / 0.012) * smooth(0, 0.2, v) * (1 - v)
+      + ruf * w * as * as * as * Math.sin(v * fr + ph + s * 1.3);
+    const x = s * w, tau = tw * v, ctw = Math.cos(tau), stw = Math.sin(tau);
+    const xr = x * ctw - off * stw + dr * v * v * L, orr = x * stw + off * ctw;
+    return [xr, Yv - st * orr, Zv + ct * orr];
+  }
+  let maxW = 0, area = 0;
+  for (let i = 0; i <= 60; i++) { const w = width(i / 60); maxW = Math.max(maxW, w); area += 2 * w * L / 61; }
+  return { pos, width, maxW, area: area * 1.12 };
+}
+
+// Lámina de puntos sobre un pétalo/sépalo + filamentos de superficie y de borde
+function addSheet(o) {
+  const { fr, pf, S } = o, toW = p => fr.pt(pf.pt(p)), dW = d => fr.dir(pf.dir(d));
+  const hs = fr.s * o.L, e = 0.004, n = Math.round(S.area * o.D);
+  for (let i = 0; i < n; i++) {
+    let s, v, tries = 0;
+    do { v = rand(); s = rnd(-1, 1); } while (rand() > S.width(v) / S.maxW && ++tries < 24);
+    const P = S.pos(s, v);
+    const ds = sub(S.pos(Math.min(1, s + e), v), S.pos(Math.max(-1, s - e), v));
+    const dv = sub(S.pos(s, Math.min(1, v + e)), S.pos(s, Math.max(0, v - e)));
+    let nn = norm(dW(cross(ds, dv)));
+    const front = nn[2] > 0; if (!front) nn = sc(nn, -1);
+    const W = toW(P), k = shade(nn, o.ao(v, front), o.base ?? 0.3, o.gain ?? 0.85);
+    let c = o.paint(s, v, front);
+    if (o.glint && randB() < o.glint) c = mix3(c, PET.hl, 0.75); // reflejos de fibra
+    mot(1, 1, v * v);
+    point(W, o.shadow ? tint(c, k, o.shadow) : sc(c, k), nn);
+    if (i % 16 === 0) SAMP.push(W);
+    if (rand() < o.surfHair) {
+      const d = norm(add(add(sc(nn, 0.6), sc(norm(dW(dv)), 0.55)), jit(0.35)));
+      const len = hs * rnd(0.018, 0.045), hs0 = rand();
+      const hb = o.shadow ? tint(c, k * 1.05, o.shadow) : sc(c, k * 1.05);
+      // Punta sólo ligeramente más clara: las fibras claras son reflejos, no el color dominante
+      if (!o.hairKeep || randB() < o.hairKeep) { put(HAIR, W, hb, sc(d, len), hs0, 0); put(HAIR, W, mix3(c, o.sheen, 0.3), sc(d, len), hs0, 1); }
+    }
+  }
+  for (let i = 0; i < o.edgeN; i++) {
+    const tip = rand() < 0.16;
+    const v = tip ? rnd(0.94, 1) : 0.06 + 0.94 * Math.pow(rand(), 0.8);
+    const s = tip ? rnd(-0.5, 0.5) : (rand() < 0.5 ? -1 : 1);
+    const P = S.pos(s, v);
+    let d = tip ? add(norm(sub(S.pos(s, 1), S.pos(s, 0.95))), [s * 0.4, 0, 0]) : norm(sub(S.pos(s * 1.3, v), P));
+    d = norm(add(norm(d), jit(0.45)));
+    const len = hs * rnd(0.03, 0.075) * (rand() < 0.08 ? 2.2 : 1);
+    const c = o.paint(s, v, true);
+    mot(1, 1, tip ? 1 : v * v);
+    hair(toW(P), o.edgeBase(c), typeof o.edgeTip === 'function' ? o.edgeTip(c) : o.edgeTip, sc(norm(dW(d)), len));
+  }
+  // Relleno extra (generador B): cierra huecos sin cambiar la geometría
+  if (o.fill) {
+    rand = randB;
+    const n2 = Math.round(S.area * o.fill);
+    for (let i = 0; i < n2; i++) {
+      let s, v, tries = 0;
+      do { v = rand(); s = rnd(-1, 1); } while (rand() > S.width(v) / S.maxW && ++tries < 24);
+      const ds = sub(S.pos(Math.min(1, s + e), v), S.pos(Math.max(-1, s - e), v));
+      const dv = sub(S.pos(s, Math.min(1, v + e)), S.pos(s, Math.max(0, v - e)));
+      let nn = norm(dW(cross(ds, dv)));
+      const front = nn[2] > 0; if (!front) nn = sc(nn, -1);
+      const k = shade(nn, o.ao(v, front), o.base ?? 0.3, o.gain ?? 0.85);
+      let c = o.paint(s, v, front);
+      if (o.glint && rand() < o.glint) c = mix3(c, PET.hl, 0.75);
+      mot(1, 1, v * v);
+      point(toW(S.pos(s, v)), o.shadow ? tint(c, k, o.shadow) : sc(c, k), nn);
+    }
+    rand = randA;
+  }
+}
+
+// --- Paleta ------------------------------------------------------------------
+// Paleta: pétalos exteriores rosa loto #EFA3B5, medios rosa coral suave #F3B0BE,
+// interiores rosa pétalo #F7C5CD, zonas iluminadas rosa marfil #FAD9D9,
+// sombras rosa viejo #D98296, centro amarillo cálido #F4C64E, estambres amarillo crema #F9DC82
+const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const PET = {
+  outer: hex('#EFA3B5'), mid: hex('#F3B0BE'), inner: hex('#F7C5CD'), hl: hex('#FAD9D9'),
+  shadow: hex('#D98296'), center: hex('#F4C64E'), stamen: hex('#F9DC82'), green: [0.76, 0.8, 0.6],
+};
+PET.sheen = PET.hl;
+const LF = {
+  em: [0.12, 0.45, 0.29], fo: [0.06, 0.22, 0.13], lt: [0.22, 0.55, 0.36], ce: [0.66, 0.74, 0.42],
+  ve: [0.36, 0.66, 0.47], un: [0.34, 0.48, 0.36], rim: [0.42, 0.66, 0.4],
+};
+// tone: color principal del pétalo; lift: aclarado hacia marfil (variación entre flores)
+function petalPaint(tone, lift, green, bud) {
+  const deep = mix3(tone, PET.shadow, 0.45);
+  const stops = [[0, mix3(tone, PET.hl, 0.35)], [0.4, mix3(tone, PET.hl, 0.1)], [0.78, tone], [1, deep]];
+  const seed = rand() * 100;
+  return (s, v, front) => {
+    const as = Math.abs(s);
+    let c = grad(stops, clamp(v + as * 0.1 * v + 0.04 * wave(s * 2 + seed, v * 3, seed)));
+    const vein = Math.pow(Math.abs(Math.sin(s * 8.5 + 0.5 * Math.sin(v * 5 + seed))), 14) * smooth(0.08, 0.35, v);
+    c = mix3(c, deep, vein * 0.22 * (0.4 + v));
+    c = mix3(c, deep, smooth(0.8, 1, as) * smooth(0.3, 0.85, v) * 0.22);
+    if (!front) {
+      c = mix3(c, PET.hl, bud ? 0.03 : 0.08);
+      c = mix3(c, PET.green, (1 - smooth(0, bud ? 0.42 : 0.3, v)) * green * 0.7);
+    }
+    c = mix3(c, PET.hl, lift);
+    return sc(c, 1 + 0.05 * wave(s * 7 + 11, v * 13, seed));
+  };
+}
+const sepalPaint = (s, v, front) => {
+  let c = mix3([0.3, 0.5, 0.22], [0.48, 0.64, 0.32], smooth(0.3, 1, v) * 0.6);
+  if (front) c = mix3(c, PET.green, 0.25);
+  return mix3(c, PET.outer, smooth(0.75, 1, v) * 0.3);
+};
+const sepalSheet = { sheen: [0.8, 0.92, 0.62], surfHair: 0.06, edgeBase: c => c, edgeTip: [0.82, 0.94, 0.68], ao: () => 0.8 };
+
+// --- Flor abierta: sépalos + 4 verticilos + receptáculo + estambres ------------
+const WHORLS = [
+  { n: 6, al: 86, b0: 0.2, b1: 0.1, len: 1, wid: 0.34, cup: 0.68, r: 0.2, y: -0.05, ao: 0.8, green: 0.55, droop: 0.35, tone: 'outer' },
+  { n: 6, al: 67, b0: 0.36, b1: 0.18, len: 1.03, wid: 0.33, cup: 0.74, r: 0.19, y: -0.03, ao: 0.74, green: 0.3, droop: 0.12, tone: 'mid' },
+  { n: 5, al: 49, b0: 0.45, b1: 0.26, len: 0.97, wid: 0.32, cup: 0.76, r: 0.19, y: -0.01, ao: 0.68, green: 0.12, droop: 0, tone: 'mid' },
+  { n: 5, al: 33, b0: 0.5, b1: 0.34, len: 0.87, wid: 0.29, cup: 0.76, r: 0.2, y: 0.01, ao: 0.62, green: 0, droop: 0, tone: 'inner' },
+];
+function addFlower(f) {
+  const fr = frame(f.c, f.up, f.spin, f.s), D = 38000 * Q * f.s * f.s, FILL = 12000 * Q * f.s * f.s;
+  let ph = rnd(0, TAU);
+  for (let k = 0; k < 4; k++) {
+    const L = 0.32 * (1 + rnd(-0.1, 0.1));
+    const S = petalShape({ L, W: 0.15, peak: 0.45, cup: 0.45, b0: -0.2, b1: 0.1, tw: rnd(-0.3, 0.3) });
+    addSheet({ fr, pf: pframe(ph + k * TAU / 4, (98 + rnd(-8, 8)) * DEG, 0.12, -0.09), S, L, D, paint: sepalPaint, edgeN: 50 * Q, ...sepalSheet });
+  }
+  ph = rnd(0, TAU);
+  WHORLS.forEach(w => {
+    ph += Math.PI / w.n + rnd(-0.2, 0.2);
+    for (let k = 0; k < w.n; k++) {
+      const L = w.len * (1 + rnd(-0.09, 0.09));
+      const S = petalShape({
+        L, W: w.wid * (1 + rnd(-0.08, 0.08)), peak: 0.6 + rnd(-0.04, 0.04), sharp: 0.82,
+        cup: w.cup * (1 + rnd(-0.15, 0.15)), b0: w.b0 + rnd(-0.12, 0.12) - rand() * w.droop, b1: w.b1 + rnd(-0.14, 0.14),
+        tw: rnd(-0.26, 0.26), drift: rnd(-0.08, 0.08), ruf: 0.03 + rand() * 0.03, fr: rnd(8, 14), ph: rnd(0, TAU),
+      });
+      const pf = pframe(ph + k * TAU / w.n + rnd(-0.2, 0.2), (w.al * (0.55 + 0.45 * f.open) + rnd(-9, 9)) * DEG, w.r, w.y);
+      addSheet({
+        fr, pf, S, L, D, paint: petalPaint(PET[w.tone], f.lift, w.green, false),
+        ao: (v, front) => front ? w.ao + (1 - w.ao) * smooth(0, 0.55, v) : 0.66 + 0.34 * smooth(0, 0.35, v),
+        base: 0.48, gain: 0.7, glint: 0.025, shadow: PET.shadow, fill: FILL, hairKeep: 0.4,
+        sheen: PET.sheen, surfHair: 0.09, edgeN: Math.round(420 * Q * f.s),
+        edgeBase: c => mix3(c, PET.shadow, 0.2), edgeTip: c => mix3(c, PET.hl, 0.45),
+      });
+    }
+  });
+  addReceptacle(fr, f.s);
+  // Polen suspendido sobre el centro
+  mot(1, 1, 0);
+  for (let i = 0; i < 24 * Q; i++) {
+    const a = rnd(0, TAU), r = 0.22 * Math.sqrt(rand());
+    put(GLOW, fr.pt([Math.cos(a) * r, rnd(0.32, 0.62), Math.sin(a) * r]), PET.stamen, Z3, rand(), 0);
+  }
+}
+
+function addReceptacle(fr, s) {
+  const yT = 0.24, rT = 0.2, rB = 0.07, H = 0.24, D = 70000 * Q * s * s;
+  mot(1, 1, 0);
+  const car = [[0, 0]];
+  for (const [n, r] of [[7, 0.085], [13, 0.152]]) {
+    const p0 = rnd(0, TAU);
+    for (let i = 0; i < n; i++) { const a = p0 + i * TAU / n + rnd(-0.08, 0.08); car.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  }
+  const field = (x, z) => {
+    let h = 0, c = 0;
+    for (const k of car) { const d2 = ((x - k[0]) ** 2 + (z - k[1]) ** 2) / 0.00075; if (d2 < 9) { const ee = Math.exp(-d2); h += ee; c = Math.max(c, ee); } }
+    return [h, c];
+  };
+  const hy = (x, z) => { const r = Math.hypot(x, z) / rT; return yT + 0.022 * (1 - r * r) - 0.018 * smooth(0.82, 1, r) + 0.018 * field(x, z)[0]; };
+  const nTop = Math.round(Math.PI * rT * rT * D * 1.3);
+  for (let i = 0; i < nTop; i++) {
+    const r = Math.sqrt(rand()), a = rand() * TAU, x = Math.cos(a) * r * rT, z = Math.sin(a) * r * rT, e = 0.004;
+    const nl = norm([-(hy(x + e, z) - hy(x - e, z)) / (2 * e), 1, -(hy(x, z + e) - hy(x, z - e)) / (2 * e)]);
+    let nn = norm(fr.dir(nl)); if (nn[2] < 0) nn = sc(nn, -1);
+    const W = fr.pt([x, hy(x, z), z]), c = field(x, z)[1];
+    let col = mix3(PET.center, PET.stamen, c * 0.6);
+    col = mix3(col, [0.7, 0.72, 0.36], smooth(0.85, 1, r) * 0.45);
+    point(W, sc(col, shade(nn, 1, 0.45, 0.75) * 1.1), nn);
+    if (rand() < 0.03) put(GLOW, W, PET.center, Z3, rand(), 0);
+  }
+  const nSide = Math.round(H * TAU * (rT + rB) * 0.5 * D * 0.6);
+  for (let i = 0; i < nSide; i++) {
+    const t = rand(), a = rand() * TAU, R = rB + (rT - rB) * Math.pow(t, 0.75);
+    let nn = norm(fr.dir([Math.cos(a), -0.45, Math.sin(a)]));
+    if (nn[2] < -0.25) continue; // sólo la mitad visible
+    if (nn[2] < 0) nn = sc(nn, -1);
+    point(fr.pt([Math.cos(a) * R, t * (H - 0.018), Math.sin(a) * R]), sc(mix3([0.5, 0.6, 0.3], PET.center, t), shade(nn, 0.9)), nn);
+  }
+  // Estambres: filamento claro → antera dorada → apéndice blanquecino
+  const nSt = Math.round(180 * (0.6 + 0.4 * Q));
+  for (let i = 0; i < nSt; i++) {
+    const a = rnd(0, TAU), rad = [Math.cos(a), 0, Math.sin(a)], ring = rand();
+    const r0 = 0.075 + ring * 0.06, y0 = 0.01 + ring * 0.05 + rnd(0, 0.03), be = rnd(35, 80) * DEG;
+    const d0 = norm(add(add(sc(rad, Math.cos(be)), [0, Math.sin(be), 0]), jit(0.15)));
+    const bend = norm(add(rad, [0, rnd(-0.5, 0.3), 0])), len = rnd(0.24, 0.36);
+    const p0 = [rad[0] * r0, y0, rad[2] * r0], p1 = add(p0, sc(d0, len * 0.5));
+    const p2 = add(p1, sc(norm(add(d0, sc(bend, rnd(0.25, 0.8)))), len * 0.5));
+    for (let k = 0; k < 46; k++) {
+      const t = rand(), m = 1 - t, anther = t > 0.5;
+      const P = [0, 1, 2].map(q => m * m * p0[q] + 2 * m * t * p1[q] + t * t * p2[q]);
+      const col = !anther ? mix3(PET.stamen, PET.hl, 0.45) : t > 0.94 ? mix3(PET.stamen, PET.hl, 0.6) : mix3(PET.stamen, PET.center, rand() * 0.6);
+      point(fr.pt(add(P, jit(anther ? 0.011 : 0.004))), sc(col, rnd(0.8, 1.15) * (0.75 + 0.25 * ring)));
+    }
+    if (rand() < 0.5) put(GLOW, fr.pt(p2), PET.stamen, Z3, rand(), 0);
+  }
+}
+
+// --- Capullo: pétalos envolventes con cierre resuelto por bisección ------------
+function addBud(b) {
+  const fr = frame(b.c, b.up, b.spin, b.s), D = 38000 * Q * b.s * b.s, FILL = 12000 * Q * b.s * b.s;
+  const W2 = [
+    { n: 4, al: 31, len: 1, b1: 0.55, cov: 1.24, r: 0.085, y: 0, tgt: 0.014, green: 0.75, dens: 1, edge: 160, tone: 'outer' },
+    { n: 4, al: 27, len: 0.97, b1: 0.6, cov: 1.26, r: 0.065, y: 0.02, tgt: 0, green: 0.35, dens: 0.5, edge: 60, tone: 'mid' },
+  ];
+  let ph = rnd(0, TAU);
+  W2.forEach((w, wi) => {
+    if (wi) ph += Math.PI / w.n;
+    for (let k = 0; k < w.n; k++) {
+      const phi = ph + k * TAU / w.n + rnd(-0.08, 0.08), al = (w.al + rnd(-2.5, 2.5)) * DEG, L = w.len * (1 + rnd(-0.03, 0.03));
+      const radial = (b0, v) => {
+        const p = petalShape({ L, W: 0.5, b0, b1: w.b1, cup: 0, ruf: 0, mr: 0 }).pos(0, v);
+        return w.r + p[1] * Math.sin(al) - p[2] * Math.cos(al);
+      };
+      let lo = 0, hi = 3;
+      for (let it = 0; it < 30; it++) { const mid = (lo + hi) / 2; if (radial(mid, 0.999) > w.tgt) lo = mid; else hi = mid; }
+      const b0 = (lo + hi) / 2, Rp = radial(b0, 0.4), half = Math.PI / w.n * w.cov;
+      const S = petalShape({
+        L, W: Rp * Math.sin(half), peak: 0.4, baseW: 0.35, sharp: 1.25, cup: (1 - Math.cos(half)) / (Math.sin(half) * 1.15),
+        b0, b1: w.b1, tw: rnd(-0.08, 0.08), ruf: 0.015, mr: 0.006, fr: 10, ph: rnd(0, TAU),
+      });
+      addSheet({
+        fr, pf: pframe(phi, al, w.r, w.y), S, L, D: D * w.dens, paint: petalPaint(PET[w.tone], 0, w.green, true),
+        ao: (v, front) => front ? 0.6 : 0.68 + 0.32 * smooth(0, 0.3, v),
+        base: 0.48, gain: 0.7, glint: 0.025, shadow: PET.shadow, fill: FILL * w.dens, hairKeep: 0.4,
+        sheen: PET.sheen, surfHair: 0.09, edgeN: Math.round(w.edge * Q), edgeBase: c => mix3(c, PET.shadow, 0.2), edgeTip: c => mix3(c, PET.hl, 0.45),
+      });
+    }
+  });
+  const sp = rnd(0, TAU);
+  for (let k = 0; k < 3; k++) {
+    const S = petalShape({ L: 0.3, W: 0.14, peak: 0.45, cup: 0.6, b0: 0.15, b1: 0.2, tw: rnd(-0.2, 0.2) });
+    addSheet({ fr, pf: pframe(sp + k * TAU / 3, 48 * DEG, 0.08, -0.05), S, L: 0.3, D, paint: sepalPaint, edgeN: 50 * Q, ...sepalSheet });
+  }
+}
+
+// --- Hoja peltada: circular, sin hendidura, nervaduras radiales dicotómicas ----
+function addLeaf(l) {
+  const fr = frame(l.c, l.up, l.spin, 1), R = l.R, nV = 19 + (rand() * 4 | 0), vph = rnd(0, TAU), seg = TAU / nV, seed = rnd(0, 100);
+  const wob = Array.from({ length: nV }, () => rnd(-0.06, 0.06));
+  const wv = [[5, rnd(0.03, 0.06)], [8, rnd(0.02, 0.04)], [13, rnd(0.012, 0.022)], [21, rnd(0.005, 0.01)]].map(([k, a]) => [k, a * l.waves, rnd(0, TAU)]);
+  const ol = [[3, rnd(0.01, 0.03), rnd(0, TAU)], [7, rnd(0.008, 0.016), rnd(0, TAU)]];
+  const adiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return Math.abs(d); };
+  const vein = (phi, r) => {
+    const k = Math.round((phi - vph) / seg);
+    let best = 1e9;
+    for (let dk = -1; dk <= 1; dk++) {
+      const idx = (((k + dk) % nV) + nV) % nV, base = vph + (k + dk) * seg + wob[idx] * r;
+      const s1 = seg * 0.25 * smooth(0.5, 0.78, r), s2 = seg * 0.125 * smooth(0.8, 0.96, r);
+      const cands = r < 0.5 ? [base] : r < 0.8 ? [base - s1, base + s1] : [base - s1 - s2, base - s1 + s2, base + s1 - s2, base + s1 + s2];
+      for (const c of cands) best = Math.min(best, adiff(phi, c) * r);
+    }
+    const w = 0.007 + 0.006 * (1 - r);
+    return Math.exp(-(best * best) / (w * w));
+  };
+  const pos = (phi, r) => {
+    let ro = r;
+    for (const o of ol) ro *= 1 + o[1] * Math.sin(o[0] * phi + o[2]) * smooth(0.6, 1, r);
+    const x = Math.cos(phi) * ro, z = Math.sin(phi) * ro;
+    let h = l.bowl * r * r - 0.035 * Math.exp(-r * r / 0.012), ws = 0;
+    for (const w of wv) ws += w[1] * Math.sin(w[0] * phi + w[2]);
+    h += ws * r * r * r + l.curl * Math.pow(smooth(0.15, 1, Math.cos(phi - l.curlDir) * r), 2);
+    h += 0.02 * r * wave(x * 2.2 + seed, z * 2.2, seed) - 0.004 * vein(phi, r);
+    return [x * R, h * R, z * R];
+  };
+  const n = Math.round(Math.PI * R * R * 1.08 * 25000 * Q), e = 0.003;
+  for (let i = 0; i < n; i++) {
+    const r = Math.sqrt(rnd(0.0004, 1)), phi = rand() * TAU, P = pos(phi, r);
+    const dphi = sub(pos(phi + e, r), pos(phi - e, r)), dr = sub(pos(phi, Math.min(1, r + e)), pos(phi, Math.max(0.0002, r - e)));
+    let nn = norm(fr.dir(cross(dphi, dr)));
+    const top = nn[2] > 0; if (!top) nn = sc(nn, -1);
+    const x = Math.cos(phi) * r, z = Math.sin(phi) * r, vn = vein(phi, r);
+    let c;
+    if (top) {
+      c = mix3(LF.fo, LF.em, smooth(-0.5, 0.6, wave(x * 3 + seed, z * 3, seed)));
+      c = mix3(c, LF.lt, (1 - smooth(0.05, 0.45, r)) * 0.35);
+      c = mix3(c, LF.ce, 1 - smooth(0.03, 0.12, r));
+      c = mix3(c, LF.ve, vn * 0.45);
+      c = mix3(c, LF.rim, smooth(0.93, 1, r) * 0.35);
+    } else {
+      c = mix3(LF.un, LF.fo, 0.3 + 0.2 * wave(x * 3, z * 3, seed));
+      c = mix3(c, LF.ce, vn * 0.5);
+    }
+    const W = fr.pt(P), k = shade(nn, 0.85 + 0.15 * smooth(0, 0.3, r));
+    mot(1, 1, r * r);
+    point(W, sc(c, k), nn);
+    if (i % 18 === 0) SAMP.push(W);
+    if (rand() < 0.045) {
+      const d = norm(add(add(sc(nn, 0.35), sc(norm(fr.dir(dr)), 0.8)), jit(0.3)));
+      hair(W, sc(c, k * 1.1), mix3(c, [0.8, 0.94, 0.8], 0.4), sc(d, rnd(0.02, 0.045)));
+    }
+  }
+  const nEdge = Math.round(1100 * Q * R);
+  mot(1, 1, 1);
+  for (let i = 0; i < nEdge; i++) {
+    const phi = rand() * TAU, P = pos(phi, 1);
+    const d = norm(add(norm(fr.dir(sub(P, pos(phi, 0.96)))), jit(0.45)));
+    hair(fr.pt(P), [0.32, 0.58, 0.38], [0.72, 0.88, 0.66], sc(d, rnd(0.025, 0.06) * (rand() < 0.08 ? 2 : 1)));
+  }
+}
+
+// --- Tallo: tubo sobre Bézier cúbica (sólo la mitad que mira a la cámara) ------
+function addStem(P0, P1, P2, P3, r0, r1) {
+  const bez = t => { const m = 1 - t; return [0, 1, 2].map(q => m * m * m * P0[q] + 3 * m * m * t * P1[q] + 3 * m * t * t * P2[q] + t * t * t * P3[q]); };
+  let len = 0;
+  for (let i = 1; i <= 24; i++) len += Math.hypot(...sub(bez(i / 24), bez((i - 1) / 24)));
+  const n = Math.round(len * Math.PI * (r0 + r1) * 0.5 * 26000 * Q);
+  for (let i = 0; i < n; i++) {
+    const t = rand(), T = norm(sub(bez(Math.min(1, t + 0.002)), bez(Math.max(0, t - 0.002))));
+    let N = cross(T, [0, 0, 1]); N = Math.hypot(...N) < 1e-3 ? [1, 0, 0] : norm(N);
+    let F = cross(N, T); if (F[2] < 0) F = sc(F, -1);
+    const a = rnd(-1.75, 1.75), nn = norm(add(sc(F, Math.cos(a)), sc(N, Math.sin(a))));
+    const W = add(bez(t), sc(nn, r0 + (r1 - r0) * t));
+    let c = mix3([0.08, 0.2, 0.08], [0.27, 0.5, 0.2], smooth(0, 0.7, t));
+    c = sc(c, 0.9 + 0.2 * wave(a * 3, t * len * 4, 3));
+    const k = shade(nn, 1);
+    mot(t * t, 0, 0); // el tallo se curva: quieto abajo, sigue al órgano arriba
+    point(W, sc(c, k), nn);
+    if (rand() < 0.012) hair(W, sc(c, 0.7), [0.45, 0.42, 0.22], sc(norm(add(nn, jit(0.2))), rnd(0.012, 0.022)));
+  }
+}
+
+// --- Composición 4:5 ---------------------------------------------------------
+const FLOWERS = [
+  { c: [-0.3, 0.09, 0.385], up: [0.14, 1, 1.15], spin: 0.4, s: 0.69, open: 1, lift: 0, bottom: [-0.08, -2.75, -0.1], sway: [0.14, 0, 0.08] },
+  { c: [0.76, -0.85, -0.25], up: [-0.38, 1, 0.62], spin: 1.3, s: 0.54, open: 0.86, lift: 0.04, bottom: [0.5, -2.75, -0.4], sway: [-0.08, 0, 0.05] },
+];
+const BUDS = [
+  { c: [0.77, 1.13, -0.5], up: [-0.14, 1, 0.12], spin: 0.25, s: 0.66, bottom: [0.39, -2.75, -0.6], sway: [0.11, 0, 0] },
+  { c: [-1.155, 0.88, -0.88], up: [0.22, 1, 0.08], spin: 1.1, s: 0.55, bottom: [-0.82, -2.75, -0.94], sway: [-0.14, 0, 0] },
+];
+const LEAVES = [
+  { c: [-0.935, -1.54, 0.63], up: [0.28, 1, 0.75], spin: 0.3, R: 0.96, bowl: 0.14, curl: 0.08, curlDir: 2.4, waves: 1 },
+  { c: [0.66, -2.035, 0.19], up: [-0.18, 1, 0.42], spin: 1.7, R: 0.85, bowl: 0.18, curl: 0, curlDir: 0, waves: 1.2 },
+  { c: [1.4, 0.25, -1.54], up: [-0.82, 0.5, 0.42], spin: 0.9, R: 0.91, bowl: 0.14, curl: 0.2, curlDir: 4, waves: 1.1 },
+  { c: [-1.43, -0.055, -1.76], up: [0.65, 0.65, 0.5], spin: 2.2, R: 0.83, bowl: 0.16, curl: 0.05, curlDir: 1, waves: 1.3 },
+  { c: [0.14, 1.68, -2.31], up: [0.1, 1, 0.25], spin: 0.6, R: 0.8, bowl: 0.2, curl: 0, curlDir: 0, waves: 1.3 },
+];
+
+function stemFor(top, up, attach, bottom, sway, r0, r1) {
+  const u = norm(up), p3 = sub(top, sc(u, 0.02)), p2 = sub(top, sc(u, attach));
+  const p1 = add(add(p2, sc(sub(bottom, p2), 0.5)), sway);
+  addStem(bottom, p1, p2, p3, r0, r1);
+}
+
+// Tres flores abiertas añadidas: misma anatomía (addFlower), distintos tamaños, alturas e
+// inclinaciones. Alta y lejana arriba a la izquierda, mediana a media altura a la derecha,
+// baja entre las dos hojas grandes: un triángulo asimétrico de estanque.
+const NEW_FLOWERS = [
+  { c: [1.2, 0.3, -0.7], up: [-0.35, 1, 0.75], spin: 2.1, s: 0.5, open: 0.95, lift: 0.02, bottom: [0.95, -2.75, -0.9], sway: [0.12, 0, 0] },
+  { c: [-0.6, 1.45, -1.3], up: [0.25, 1, 0.65], spin: 0.9, s: 0.4, open: 1, lift: 0.06, bottom: [-0.5, -2.75, -1.4], sway: [-0.15, 0, 0] },
+  { c: [-0.07, -1.45, 0.5], up: [0.1, 1, 0.95], spin: 3, s: 0.42, open: 0.92, lift: 0, bottom: [0.06, -2.75, 0.35], sway: [-0.04, 0, 0.03] },
+];
+NEW_FLOWERS.forEach((f, i) => { f.ph = 2.2 + i * 2.1; });
+
+// Fases por órgano (fijas, sin consumir azar): cada órgano se mueve a su propio ritmo
+FLOWERS.forEach((f, i) => { f.ph = 1.1 + i * 2.5; });
+BUDS.forEach((b, i) => { b.ph = 5.3 + i * 1.7; });
+LEAVES.forEach((l, i) => { l.ph = 0.4 + i * 1.9; });
+
+function buildScene() {
+  for (const f of FLOWERS) { ctx(f.c, f.ph, KIND.flower); stemFor(f.c, f.up, 0.55 * f.s, f.bottom, f.sway, 0.034, 0.028); }
+  for (const b of BUDS) { ctx(b.c, b.ph, KIND.bud); stemFor(b.c, b.up, 0.35 * b.s, b.bottom, b.sway, 0.026, 0.021); }
+  for (const l of LEAVES) {
+    const u = norm(l.up);
+    ctx(l.c, l.ph, KIND.leaf);
+    stemFor(sub(l.c, sc(u, 0.06)), l.up, 0.22, [l.c[0] * 0.7, -2.75, l.c[2] - 0.22], [0, 0, 0], 0.028, 0.023);
+  }
+  for (const l of LEAVES) { ctx(l.c, l.ph, KIND.leaf); addLeaf(l); }
+  for (const b of BUDS) { ctx(b.c, b.ph, KIND.bud); addBud(b); }
+  for (const f of FLOWERS) { ctx(f.c, f.ph, KIND.flower); addFlower(f); }
+  // Polvo lejano (deriva mínima)
+  ctx(Z3, 0, KIND.still); mot(0, 0, 1);
+  for (let i = 0; i < 700 * Q; i++) point([rnd(-2.6, 2.6), rnd(-2.6, 2.6), rnd(-3.2, -1)], sc([0.12, 0.27, 0.18], rnd(0.4, 1)));
+  // Hilos tenues entre superficies a la misma altura (trama de telar), verde oscuro
+  mot(0, 0, 0);
+  const bins = new Map(), bh = 0.022;
+  SAMP.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
+  let made = 0, guard = 0;
+  while (made < 3800 * Q && guard++ < 200000) {
+    const a = SAMP[rand() * SAMP.length | 0], row = bins.get(Math.floor(a[1] / bh) + (rand() * 3 | 0) - 1);
+    if (!row) continue;
+    const b = SAMP[row[rand() * row.length | 0]], dx = Math.abs(a[0] - b[0]);
+    if (dx < 0.35 || dx > 1.4) continue;
+    const z = Math.min(a[2], b[2]) - rnd(0.2, 0.5), g = rnd(0.3, 0.85), col = [g * 0.48, g * 0.7, g * 0.58];
+    put(CONN, [a[0], a[1], z], col, Z3, rand(), 0);
+    put(CONN, [b[0], b[1], z], col, Z3, rand(), 0);
+    made++;
+  }
+  // Flores nuevas al final y con semillas propias: no alteran ni un punto de lo existente
+  _s = 4242; _s2 = 777;
+  for (const f of NEW_FLOWERS) {
+    ctx(f.c, f.ph, KIND.flower);
+    stemFor(f.c, f.up, 0.55 * f.s, f.bottom, f.sway, 0.03, 0.025);
+    addFlower(f);
+  }
+}
+
+// --- WebGL -------------------------------------------------------------------
+// Todo el movimiento ocurre en el vertex shader sobre buffers estáticos: la
+// geometría se construye una sola vez. Todas las ondas usan múltiplos de
+// W = 2π/30 s, así el estado se repite exactamente cada 30 s (bucle sin saltos).
+const LOOP = 30;
+const VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF; attribute vec4 aPiv, aMot;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uPsMul, uAlpha, uBias, uD, uAmp; uniform vec2 uOff;
+varying vec4 vC;
+const float W = 0.20943951;
+void main(){
+  float s = aSF.x, tip = aSF.y, ph = aPiv.w, kind = aMot.w, A = uAmp;
+  float isF = step(0.5, kind) * step(kind, 1.5);
+  float isB = step(1.5, kind) * step(kind, 2.5);
+  float isL = step(2.5, kind);
+  vec3 p = aPos, rel = aPos - aPiv.xyz;
+  // brisa: ráfagas lentas que recorren la escena de izquierda a derecha
+  float gust = 0.7 + 0.3 * sin(W*uT - aPiv.x*0.9 + 0.7);
+  // respiración de la corola
+  p += aMot.y * rel * (0.006 * isF * A) * sin(2.0*W*uT + ph);
+  // cabeceo: rotación mínima alrededor de la base del órgano
+  vec3 om = vec3(sin(2.0*W*uT + ph*1.3) + 0.5*sin(3.0*W*uT + ph*2.9),
+                 0.6*sin(W*uT + ph*2.1),
+                 sin(3.0*W*uT + ph*0.4) + 0.5*sin(2.0*W*uT + ph*1.7));
+  p += aMot.y * cross(om * (0.02*isF + 0.03*isB + 0.015*isL) * A * gust, rel);
+  // balanceo del tallo: quieto abajo, completo en el órgano
+  vec3 sw = vec3(0.65*sin(W*uT + ph) + 0.35*sin(2.0*W*uT + ph*1.9), 0.0,
+                 0.6*sin(W*uT + ph*2.7 + 1.1) + 0.4*sin(3.0*W*uT + ph*0.6));
+  p += aMot.x * sw * (0.035*isF + 0.05*isB + 0.022*isL) * A * gust;
+  // aleteo de pétalos (hacia la punta) y ondulación de hojas (hacia el borde)
+  vec3 nrm = dot(aVec, aVec) > 1e-10 ? normalize(aVec) : vec3(0.0);
+  float wv = 0.7*sin(4.0*W*uT + dot(aPos, vec3(2.3, 1.7, 1.1))*2.0 + ph)
+           + 0.3*sin(5.0*W*uT + dot(aPos, vec3(-1.3, 2.1, 0.9))*3.0 + ph*1.7);
+  p += nrm * aMot.z * wv * (0.0045*isF + 0.003*isB + 0.016*isL) * A;
+  // polvo lejano: deriva mínima
+  p += (1.0 - step(0.5, kind)) * aMot.z * 0.025 * A * vec3(sin(W*uT + s*20.0), 0.6*sin(2.0*W*uT + s*31.0), 0.0);
+  // fibras: vibración casi imperceptible en una parte de ellas
+  float vib = step(0.6, fract(s*7.31)) * A;
+  vec3 hv = aVec * (1.0 + 0.05*vib*sin(9.0*W*uT + s*40.0))
+          + length(aVec) * 0.1 * vib * vec3(sin(9.0*W*uT + s*61.0), cos(11.0*W*uT + s*47.0), sin(10.0*W*uT + s*29.0));
+  p += tip * hv;
+  // luz: variación muy sutil y lenta sobre pétalos y capullos
+  vec3 col = aCol * (1.0 + 0.04 * A * (isF + isB) * sin(2.0*W*uT + dot(aPos, vec3(1.3, 1.9, 0.7))*1.5 + ph));
+  vec3 q = uR * p;
+  float w = uD - q.z;
+  gl_Position = vec4(q.x*uF/uAsp, q.y*uF, (-q.z*0.12 - uBias)*w, w);
+  gl_Position.xy += uOff * w;
+  gl_PointSize = uPs * uPsMul * uD / w;
+  vC = vec4(col, uAlpha * (1.0 - 0.45*tip));
+}`;
+const FS = `precision mediump float; varying vec4 vC; uniform float uSoft, uRound;
+void main(){
+  vec4 c = vC;
+  if (uSoft > 0.5) { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; c.a *= (1.0 - d) * (1.0 - d); }
+  else if (uRound > 0.5) { if (length(gl_PointCoord - 0.5) > 0.5) discard; }   // puntos redondos cuando son grandes
+  gl_FragColor = c;
+}`;
+const BG_VS = `attribute vec2 p; varying vec2 uv; void main(){ uv = p*0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+const BG_FS = `precision mediump float; varying vec2 uv; uniform float uAsp;
+void main(){
+  vec2 q = (uv - vec2(0.46, 0.56)) * vec2(uAsp, 1.0);
+  float r = length(q);
+  vec3 c = mix(vec3(0.035, 0.085, 0.06), vec3(0.008, 0.02, 0.014), smoothstep(0.0, 0.55, r));
+  c = mix(c, vec3(0.0), smoothstep(0.45, 1.15, r));
+  gl_FragColor = vec4(c, 1.0);
+}`;
+function shader(type, src) {
+  const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+  return sh;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p); return p;
+}
+
+const ATTRS = [['aPos', 3, 0], ['aCol', 3, 3], ['aVec', 3, 6], ['aSF', 2, 9], ['aPiv', 4, 11], ['aMot', 4, 15]];
+let prog, bgProg, loc = {}, U = {}, BG = {}, GB = {}, bgBuf;
+function setupGL() {
+  prog = program(VS, FS); bgProg = program(BG_VS, BG_FS);
+  for (const [n] of ATTRS) loc[n] = gl.getAttribLocation(prog, n);
+  for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uPsMul', 'uAlpha', 'uBias', 'uD', 'uAmp', 'uOff', 'uSoft', 'uRound']) U[n] = gl.getUniformLocation(prog, n);
+  BG.p = gl.getAttribLocation(bgProg, 'p'); BG.uAsp = gl.getUniformLocation(bgProg, 'uAsp');
+  bgBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  for (const [k, B] of Object.entries({ pts: PTS, hair: HAIR, conn: CONN, glow: GLOW })) {
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, B.a.subarray(0, B.n * STRIDE), gl.STATIC_DRAW);
+    GB[k] = { b, n: B.n };
+    B.a = null; // liberar memoria de la CPU
+  }
+}
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b);
+  for (const [n, size, off] of ATTRS) {
+    if (loc[n] < 0) continue;
+    gl.enableVertexAttribArray(loc[n]); gl.vertexAttribPointer(loc[n], size, gl.FLOAT, false, STRIDE * 4, off * 4);
+  }
+}
+
+// --- Estado y ajustes ---------------------------------------------------------
+const CFG = Object.assign({ wallpaper: false, amp: 1, follow: true, fps: 60 }, window.LOTUS_CONFIG || {});
+const settings = { amp: CFG.amp, follow: CFG.follow, fps: CFG.fps };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+let paused = reduce, t = 0, ready = false, busy = false, recording = false, dirty = true;
+let raf = 0, lastFrame = 0, resScale = 1, emaDt = 16.7, adaptAt = 0;
+const view = { ax: -0.07, ay: 0 };
+
+// Dibuja un fotograma al tamaño actual del búfer de dibujo
+const VIEW_D = 8, HALF_H = 2.18, HALF_W = 1.74;
+function render(time, ax, ay) {
+  const Wd = gl.drawingBufferWidth, Hd = gl.drawingBufferHeight, asp = Wd / Hd;
+  gl.viewport(0, 0, Wd, Hd);
+  gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.useProgram(bgProg); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.uniform1f(BG.uAsp, asp);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf); gl.enableVertexAttribArray(BG.p); gl.vertexAttribPointer(BG.p, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disableVertexAttribArray(BG.p);
+
+  gl.useProgram(prog);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  gl.uniformMatrix3fv(U.uR, false, [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy]);
+  gl.uniform1f(U.uT, time); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uD, VIEW_D);
+  gl.uniform1f(U.uAmp, settings.amp);
+  gl.uniform1f(U.uF, Math.min(VIEW_D / HALF_H, VIEW_D * asp / HALF_W) * 0.98);
+  // Tamaño de punto proporcional al cuadro; a partir de ~3.5 px se dibujan redondos
+  const ps = Math.max(1.6, Math.min(Hd, Wd * 1.25) / 1000 * 2.6), round = ps >= 3.5;
+  gl.uniform1f(U.uPs, round ? ps * 1.12 : ps); gl.uniform1f(U.uRound, round ? 1 : 0);
+  gl.uniform2f(U.uOff, 0, 0); gl.uniform1f(U.uPsMul, 1); gl.uniform1f(U.uSoft, 0);
+
+  gl.disable(gl.BLEND); gl.depthMask(true);
+  gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
+  bind(GB.pts); gl.drawArrays(gl.POINTS, 0, GB.pts.n);
+  gl.uniform1f(U.uRound, 0);
+
+  // Halo suave del centro floral (aditivo, discreto)
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+  gl.uniform1f(U.uSoft, 1); gl.uniform1f(U.uPsMul, round ? 8 : 9); gl.uniform1f(U.uAlpha, 0.055);
+  bind(GB.glow); gl.drawArrays(gl.POINTS, 0, GB.glow.n);
+  gl.uniform1f(U.uSoft, 0); gl.uniform1f(U.uPsMul, 1);
+
+  // Líneas: pasadas desplazadas 1 px para mantener su grosor a alta resolución
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  const k = Math.max(1, Math.round(Hd / 1100));
+  const offs = [[0, 0]];
+  for (let i = 1; i < k; i++) offs.push([i, 0], [0, i]);
+  const lines = (buf, alpha, bias) => {
+    gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uBias, bias); bind(buf);
+    for (const [dx, dy] of offs) { gl.uniform2f(U.uOff, 2 * dx / Wd, 2 * dy / Hd); gl.drawArrays(gl.LINES, 0, buf.n); }
+  };
+  lines(GB.conn, 0.08, 0);
+  lines(GB.hair, 0.6, 0.004);
+  gl.uniform2f(U.uOff, 0, 0);
+  for (const [n] of ATTRS) if (loc[n] >= 0) gl.disableVertexAttribArray(loc[n]);
+}
+
+// --- Bucle: FPS limitado, resolución adaptable, pausa en pestaña oculta --------
+function baseDpr() { return Math.min(window.devicePixelRatio || 1, 2); }
+function resize() {
+  if (busy) return;
+  const d = baseDpr() * resScale;
+  cv.width = Math.max(2, Math.round(innerWidth * d)); cv.height = Math.max(2, Math.round(innerHeight * d));
+  // Cambiar el tamaño borra el lienzo: se redibuja en el acto para evitar un parpadeo negro
+  if (ready) render(t, view.ax, view.ay); else dirty = true;
+}
+function step(now) {
+  raf = requestAnimationFrame(step);
+  const target = 1000 / (recording ? 60 : settings.fps);
+  const elapsed = now - lastFrame;
+  if (elapsed < target - 2) return;
+  lastFrame = now;
+  const dt = Math.min(0.25, elapsed / 1000);
+  if (!paused) { t = (t + dt) % LOOP; dirty = true; }
+  const follow = settings.follow && !recording && !busy ? 1 : 0;
+  const mx = mouse.tx * follow, my = mouse.ty * follow;
+  if (Math.abs(mx - mouse.x) + Math.abs(my - mouse.y) > 1e-4) dirty = true;
+  mouse.x += (mx - mouse.x) * 0.05; mouse.y += (my - mouse.y) * 0.05;
+  const drift = settings.amp;
+  view.ay = 0.02 * drift * Math.sin(2 * Math.PI * t / LOOP) + mouse.x * 0.16;
+  view.ax = -0.07 + 0.008 * drift * Math.sin(4 * Math.PI * t / LOOP + 1) + mouse.y * 0.08;
+  if (recording) recTick(now);
+  if (busy && !recording) return;   // PNG o vídeo fotograma a fotograma en curso
+  if (!dirty) return;
+  dirty = false;
+  render(t, view.ax, view.ay);
+  // Resolución adaptable: si no se alcanza la tasa objetivo, se reduce el búfer
+  if (!busy) {
+    emaDt = emaDt * 0.9 + elapsed * 0.1;
+    if (now > adaptAt) {
+      adaptAt = now + 2500;
+      if (emaDt > target * 1.35 && resScale > 0.55) { resScale = Math.max(0.55, resScale * 0.85); resize(); }
+      else if (emaDt < target * 1.06 && resScale < 1) { resScale = Math.min(1, resScale / 0.9); resize(); }
+    }
+  }
+}
+function start() { if (!raf && ready && !document.hidden) { lastFrame = performance.now(); raf = requestAnimationFrame(step); } }
+function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+document.addEventListener('visibilitychange', () => { if (document.hidden && !recording) stop(); else start(); });
+addEventListener('resize', resize);
+addEventListener('pointermove', e => { mouse.tx = e.clientX / innerWidth * 2 - 1; mouse.ty = e.clientY / innerHeight * 2 - 1; });
+
+// --- Interfaz -------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const ui = $('ui'), panel = $('panel'), pauseBtn = $('pause'), panelBtn = $('panelBtn');
+const veil = $('veil'), veilText = $('veilText'), veilBar = $('veilBar'), veilStop = $('veilStop');
+let flashTimer = 0;
+function flash(msg, ms = 4000) {
+  hintEl.textContent = msg; hintEl.classList.remove('off');
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => hintEl.classList.add('off'), ms);
+}
+function setPaused(p) {
+  paused = p; dirty = true;
+  pauseBtn.textContent = p ? 'Reanudar' : 'Pausa'; pauseBtn.setAttribute('aria-pressed', String(p));
+}
+function setVeil(msg, frac, stoppable) {
+  if (msg == null) { veil.hidden = true; return; }
+  veil.hidden = false; veilText.textContent = msg;
+  veilBar.style.width = `${Math.round((frac || 0) * 100)}%`; veilStop.hidden = !stoppable;
+}
+pauseBtn.addEventListener('click', () => setPaused(!paused));
+panelBtn.addEventListener('click', () => {
+  const open = panel.hidden; panel.hidden = !open; panelBtn.setAttribute('aria-expanded', String(open));
+});
+$('amp').value = settings.amp;
+$('ampOut').textContent = `${Number(settings.amp).toFixed(1)}×`;
+$('amp').addEventListener('input', e => { settings.amp = Number(e.target.value); $('ampOut').textContent = `${settings.amp.toFixed(1)}×`; dirty = true; save(); });
+$('follow').checked = settings.follow;
+$('follow').addEventListener('change', e => { settings.follow = e.target.checked; save(); });
+document.querySelector(`input[name=fps][value="${settings.fps}"]`).checked = true;
+document.querySelectorAll('input[name=fps]').forEach(r => r.addEventListener('change', e => { settings.fps = Number(e.target.value); save(); }));
+function save() { try { if (!CFG.wallpaper) localStorage.setItem('lotus-live', JSON.stringify(settings)); } catch { /* sin almacenamiento */ } }
+try {
+  const st = !CFG.wallpaper && JSON.parse(localStorage.getItem('lotus-live') || 'null');
+  if (st) { Object.assign(settings, st); $('amp').value = settings.amp; $('ampOut').textContent = `${Number(settings.amp).toFixed(1)}×`; $('follow').checked = settings.follow; document.querySelector(`input[name=fps][value="${settings.fps}"]`).checked = true; }
+} catch { /* sin almacenamiento */ }
+function toggleUI() { document.body.classList.toggle('bare'); }
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { setPaused(!paused); e.preventDefault(); }
+  if (e.key === 's' || e.key === 'S') savePNG();
+  if (e.key === 'h' || e.key === 'H') toggleUI();
+});
+
+// --- Entrega de archivos ----------------------------------------------------------
+let downloads = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+const sheet = $('sheet'), sheetMedia = $('sheetMedia'), sheetText = $('sheetText'), sheetCopy = $('sheetCopy');
+$('sheetClose').addEventListener('click', () => { sheet.hidden = true; sheetMedia.replaceChildren(); });
+async function deliver(data, name, kind) {
+  if (downloads) {
+    try { await downloads.save({ filename: name, data }); flash('Guardado: ' + name); return; }
+    catch (err) {
+      if (err && err.code === 'declined') { flash('Descarga cancelada.'); return; }
+      if (err && err.code === 'rate_limited') { flash('Hay otra descarga pendiente; inténtalo en un momento.'); return; }
+    }
+  } else if (!window.claude) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/html' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+    flash('Descargado: ' + name); return;
+  }
+  // Alternativa cuando este visor no permite descargar
+  sheetMedia.replaceChildren(); sheetCopy.hidden = true;
+  if (kind === 'html') {
+    sheetText.textContent = 'Este visor no permite descargar HTML. Copia el código, pégalo en un archivo de texto y guárdalo como loto.html.';
+    sheetCopy.hidden = false;
+    sheetCopy.onclick = async () => { try { await navigator.clipboard.writeText(data); sheetCopy.textContent = 'Copiado'; } catch { sheetCopy.textContent = 'No se pudo copiar'; } };
+  } else {
+    const el = document.createElement(kind === 'video' ? 'video' : 'img');
+    el.src = URL.createObjectURL(data);
+    if (kind === 'video') { el.controls = true; el.loop = true; el.muted = true; el.autoplay = true; }
+    sheetMedia.append(el);
+    sheetText.textContent = 'Clic derecho (o mantén pulsado) → «Guardar como».';
+  }
+  sheet.hidden = false;
+}
+
+// --- PNG 4:5 en alta resolución ----------------------------------------------------
+function pngHeight() {
+  const lim = Math.min(...gl.getParameter(gl.MAX_VIEWPORT_DIMS), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  return Math.min(lowPower ? 3000 : 4000, Math.floor(lim / 5) * 5);
+}
+async function savePNG() {
+  if (busy || !ready) return;
+  busy = true; setVeil('Renderizando PNG 4:5…', 0.5);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const H = pngHeight();
+  const pw = cv.width, ph = cv.height;
+  cv.width = H * 0.8; cv.height = H;
+  render(t, -0.07, 0);
+  const Wd = gl.drawingBufferWidth, Hd = gl.drawingBufferHeight;
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  cv.width = pw; cv.height = ph; busy = false; dirty = true; setVeil(null);
+  if (blob) await deliver(blob, `loto-en-fibra-${Wd}x${Hd}.png`, 'image');
+  else flash('No se pudo crear el PNG.');
+}
+
+// --- Vídeo WebM ---------------------------------------------------------------------
+// Vía principal: render fotograma a fotograma + WebCodecs (VP9/VP8) + muxer WebM propio.
+// Cada fotograma tiene su tiempo exacto, así el vídeo es fluido en cualquier equipo y,
+// con duraciones múltiplo de 30 s, el último fotograma enlaza con el primero.
+// Alternativa: MediaRecorder en tiempo real si el navegador no tiene WebCodecs.
+const FPS = 30;
+const EBML = (() => {
+  const cat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
+  const idB = id => { const b = []; while (id > 0) { b.unshift(id & 255); id = Math.floor(id / 256); } return Uint8Array.from(b); };
+  const size = n => { let len = 1; while (n >= 2 ** (7 * len) - 1 && len < 8) len++; const b = new Uint8Array(len); let v = n; for (let i = len - 1; i >= 0; i--) { b[i] = v % 256; v = Math.floor(v / 256); } b[0] |= 1 << (8 - len); return b; };
+  const el = (id, data) => { const d = Array.isArray(data) ? cat(data) : data; return cat([idB(id), size(d.length), d]); };
+  const uint = (id, v) => { const b = []; do { b.unshift(v % 256); v = Math.floor(v / 256); } while (v > 0); return el(id, Uint8Array.from(b)); };
+  const flt = (id, v) => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v); return el(id, b); };
+  const str = (id, v) => el(id, new TextEncoder().encode(v));
+  return { cat, el, uint, flt, str };
+})();
+function muxWebM(chunks, W, H, codecId, durationMs) {
+  const { cat, el, uint, flt, str } = EBML;
+  const header = el(0x1A45DFA3, [uint(0x4286, 1), uint(0x42F7, 1), uint(0x42F2, 4), uint(0x42F3, 8), str(0x4282, 'webm'), uint(0x4287, 2), uint(0x4285, 2)]);
+  const info = el(0x1549A966, [uint(0x2AD7B1, 1000000), str(0x4D80, 'loto-en-fibra'), str(0x5741, 'loto-en-fibra'), flt(0x4489, durationMs)]);
+  const tracks = el(0x1654AE6B, [el(0xAE, [uint(0xD7, 1), uint(0x73C5, 1), uint(0x83, 1), str(0x86, codecId), uint(0x23E383, Math.round(1e9 / FPS)), el(0xE0, [uint(0xB0, W), uint(0xBA, H)])])]);
+  const clusters = [];
+  let cur = null, base = 0;
+  const flush = () => { if (cur) clusters.push(el(0x1F43B675, [uint(0xE7, base), ...cur])); };
+  for (const c of chunks) {
+    const ms = Math.round(c.ts / 1000);
+    if (!cur || c.key || ms - base > 30000) { flush(); cur = []; base = ms; }
+    const rel = ms - base, hd = new Uint8Array(4);
+    hd[0] = 0x81; hd[1] = (rel >> 8) & 255; hd[2] = rel & 255; hd[3] = c.key ? 0x80 : 0;
+    cur.push(el(0xA3, cat([hd, c.data])));
+  }
+  flush();
+  return new Blob([header, el(0x18538067, [info, tracks, ...clusters])], { type: 'video/webm' });
+}
+async function pickEncoder(W, H, bitrate) {
+  if (!window.VideoEncoder || !window.VideoFrame) return null;
+  for (const [codec, id] of [['vp09.00.50.08', 'V_VP9'], ['vp8', 'V_VP8']]) {
+    const config = { codec, width: W, height: H, bitrate, framerate: FPS, latencyMode: 'quality' };
+    try { const r = await VideoEncoder.isConfigSupported(config); if (r.supported) return { config, id }; } catch { /* siguiente */ }
+  }
+  return null;
+}
+function pickMime() {
+  if (!window.MediaRecorder || !cv.captureStream) return null;
+  return ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || null;
+}
+let cancelVideo = false;
+veilStop.addEventListener('click', () => { cancelVideo = true; if (rec && rec.state === 'recording') rec.stop(); });
+
+async function recordVideo() {
+  if (busy || !ready) return;
+  const [W, H] = $('vres').value.split('x').map(Number);
+  const D = Math.max(2, Math.min(120, Math.round(Number($('vdur').value) || 30)));
+  $('vdur').value = D;
+  const bitrate = Math.round(W * H * FPS * 0.26);
+  const enc = await pickEncoder(W, H, bitrate);
+  if (!enc && !pickMime()) { flash('Este navegador no puede crear vídeo. Prueba con Chrome, Edge o Firefox.', 6000); return; }
+  busy = true; cancelVideo = false;
+  const prev = [cv.width, cv.height], t0 = t;
+  cv.width = W; cv.height = H;
+  try {
+    const blob = enc ? await encodeFrames(enc, W, H, D, t0) : await recordRealtime(W, H, D, t0);
+    if (!blob) { flash('Vídeo cancelado.'); return; }
+    await deliver(blob, `loto-en-fibra-${W}x${H}-${D}s.webm`, 'video');
+  } catch (err) {
+    console.error(err); flash('No se pudo crear el vídeo; prueba una resolución menor.', 6000);
+  } finally {
+    cv.width = prev[0]; cv.height = prev[1]; busy = false; recording = false; dirty = true; setVeil(null);
+  }
+}
+async function encodeFrames(enc, W, H, D, t0) {
+  const chunks = [];
+  let failure = null;
+  const encoder = new VideoEncoder({
+    output: c => { const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ ts: c.timestamp, key: c.type === 'key', data }); },
+    error: e => { failure = e; },
+  });
+  encoder.configure(enc.config);
+  const N = D * FPS;
+  for (let i = 0; i < N; i++) {
+    if (cancelVideo || failure) break;
+    const time = (t0 + i / FPS) % LOOP, ph = 2 * Math.PI * time / LOOP, a = settings.amp;
+    render(time, -0.07 + 0.008 * a * Math.sin(2 * ph + 1), 0.02 * a * Math.sin(ph));
+    const frame = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+    encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
+    frame.close();
+    while (encoder.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 4));
+    if (i % 3 === 0) { setVeil(`Creando vídeo ${W}×${H} · fotograma ${i + 1} de ${N}`, (i + 1) / N, true); await new Promise(r => setTimeout(r, 0)); }
+  }
+  if (cancelVideo) { encoder.close(); return null; }
+  setVeil('Cerrando el archivo WebM…', 1);
+  await encoder.flush(); encoder.close();
+  if (failure) throw failure;
+  chunks.sort((x, y) => x.ts - y.ts);
+  return muxWebM(chunks, W, H, enc.id, D * 1000);
+}
+// Alternativa en tiempo real (sin WebCodecs): el tiempo sale del reloj para no ralentizarse
+let rec = null;
+function recordRealtime(W, H, D, t0) {
+  return new Promise(resolve => {
+    const mime = pickMime(), stream = cv.captureStream(FPS), parts = [];
+    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(W * H * FPS * 0.26) });
+    rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    rec.onstop = () => { stream.getTracks().forEach(tr => tr.stop()); rec = null; recording = false; resolve(cancelVideo ? null : new Blob(parts, { type: 'video/webm' })); };
+    recording = true; recT0 = t0; recStart = performance.now(); recDur = D * 1000;
+    rec.start(1000);
+  });
+}
+let recT0 = 0, recStart = 0, recDur = 0;
+function recTick(now) {
+  if (!rec || rec.state !== 'recording') return;
+  const el = now - recStart;
+  t = (recT0 + el / 1000) % LOOP; dirty = true;
+  setVeil(`Grabando ${cv.width}×${cv.height} · ${Math.min(recDur / 1000, Math.floor(el / 1000))} / ${recDur / 1000} s`, el / recDur, true);
+  if (el >= recDur) rec.stop();
+}
+
+// --- Fondo animado: HTML autónomo con el mismo código procedural --------------------
+const SRC = document.currentScript ? document.currentScript.textContent : '';
+const CSS = ($('lotus-css') || {}).textContent || '';
+const BODY = (() => { const b = document.body.cloneNode(true); b.querySelectorAll('script').forEach(s => s.remove()); return b.innerHTML; })();
+function wallpaperHTML() {
+  const cfg = JSON.stringify({ wallpaper: true, amp: settings.amp, follow: settings.follow, fps: settings.fps });
+  const end = '<' + '/script>';
+  const safe = SRC.replace(/<\/script/gi, '<\\/script');
+  return '<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+    + '<title>Loto en fibra · fondo animado</title>\n<style id="lotus-css">' + CSS + '</style>\n</head>\n<body class="wall">' + BODY
+    + '<script>window.LOTUS_CONFIG = ' + cfg + ';' + end + '<script>' + safe + end + '\n</body>\n</html>\n';
+}
+
+$('png').addEventListener('click', savePNG);
+$('webm').addEventListener('click', recordVideo);
+$('html').addEventListener('click', () => deliver(wallpaperHTML(), 'loto-en-fibra-fondo-animado.html', 'html'));
+if (!window.VideoEncoder && !pickMime()) { $('webm').disabled = true; $('webm').textContent = 'Vídeo no disponible en este navegador'; }
+
+// --- Arranque ----------------------------------------------------------------
+if (gl) {
+  if (CFG.wallpaper) document.body.classList.add('wall');
+  resize();
+  setTimeout(() => {
+    buildScene();
+    setupGL();
+    ready = true;
+    const ph = pngHeight();
+    $('png').textContent = `Imagen PNG · ${ph * 0.8}×${ph}`;
+    if (!CFG.wallpaper) {
+      hintEl.textContent = 'Mueve el puntero para inclinar · Espacio: pausa · H: ocultar controles';
+      setTimeout(() => hintEl.classList.add('off'), 6000);
+    }
+    if (reduce) setPaused(true);
+    // Gancho mínimo para pruebas automáticas (tiempo y pausa)
+    window.lotusDebug = { get t() { return t; }, set t(v) { t = ((v % LOOP) + LOOP) % LOOP; dirty = true; }, pause: setPaused, get ready() { return ready; } };
+    start();
+  }, 30);
+}
+}
+</script>
+</body>
+</html>
